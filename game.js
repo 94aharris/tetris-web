@@ -128,8 +128,10 @@ const MAX_LOCK_RESETS = 15;
 let lockResets = 0;
 let animationFrameId = null;
 
-// 7-bag randomizer state
+// Randomizer state
+let currentRandomizer = '7bag'; // '7bag', 'nes', 'gameboy'
 let bag = [];
+let lastPieceIndex = -1; // For NES randomizer
 
 // ========== Board Functions ==========
 function createBoard() {
@@ -140,7 +142,10 @@ function createBoard() {
     return b;
 }
 
-// ========== 7-Bag Randomizer ==========
+// ========== Randomizers ==========
+
+// 7-Bag: Shuffle all 7 pieces, deal them out, repeat.
+// Guarantees each piece exactly once per 7-piece cycle.
 function refillBag() {
     bag = [1, 2, 3, 4, 5, 6, 7];
     // Fisher-Yates shuffle
@@ -150,9 +155,35 @@ function refillBag() {
     }
 }
 
-function getNextPieceType() {
+function sevenBagNext() {
     if (bag.length === 0) refillBag();
     return bag.pop();
+}
+
+// NES: Roll 0-7 (8 values for 7 pieces indexed 0-6).
+// If result == 7 or matches previous piece, reroll once (0-6).
+function nesNext() {
+    let index = Math.floor(Math.random() * 8); // 0-7
+    if (index === 7 || index === lastPieceIndex) {
+        index = Math.floor(Math.random() * 7); // 0-6
+    }
+    lastPieceIndex = index;
+    return index + 1; // Piece types are 1-7
+}
+
+// Game Boy: True random, each piece independently chosen with equal 1/7 probability.
+// No history, no reroll, no bias. Can produce long droughts and floods.
+function gameboyNext() {
+    return Math.floor(Math.random() * 7) + 1; // 1-7
+}
+
+function getNextPieceType() {
+    switch (currentRandomizer) {
+        case 'nes': return nesNext();
+        case 'gameboy': return gameboyNext();
+        case '7bag':
+        default: return sevenBagNext();
+    }
 }
 
 // ========== Piece ==========
@@ -690,6 +721,7 @@ setInterval(() => {
 function startGame() {
     board = createBoard();
     bag = [];
+    lastPieceIndex = -1;
     nextPieces = [];
     holdPiece = null;
     canHold = true;
@@ -701,6 +733,9 @@ function startGame() {
     lockDelayActive = false;
     lockResets = 0;
     gameState = 'playing';
+
+    // Read selected randomizer
+    currentRandomizer = document.getElementById('randomizer-select').value;
 
     updateUI();
     hideOverlay();
@@ -717,6 +752,12 @@ function init() {
     lastTime = performance.now();
     animationFrameId = requestAnimationFrame(gameLoop);
     draw();
+
+    // Prevent the select from keeping focus during gameplay
+    const randSelect = document.getElementById('randomizer-select');
+    randSelect.addEventListener('change', () => {
+        randSelect.blur();
+    });
 }
 
 init();
