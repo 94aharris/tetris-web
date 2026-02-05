@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tetris</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-container">
+        <div id="left-panel">
+            <div id="hold-section">
+                <h3>HOLD</h3>
+                <canvas id="hold-canvas" width="100" height="100"></canvas>
+            </div>
+        </div>
+
+        <div id="center-panel">
+            <canvas id="game-canvas" width="300" height="600"></canvas>
+            <div id="game-overlay" class="hidden">
+                <div id="overlay-content">
+                    <h2 id="overlay-title">TETRIS</h2>
+                    <p id="overlay-message">Press ENTER to start</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="right-panel">
+            <div id="next-section">
+                <h3>NEXT</h3>
+                <canvas id="next-canvas" width="100" height="300"></canvas>
+            </div>
+            <div id="score-section">
+                <h3>SCORE</h3>
+                <p id="score-value">0</p>
+            </div>
+            <div id="level-section">
+                <h3>LEVEL</h3>
+                <p id="level-value">1</p>
+            </div>
+            <div id="lines-section">
+                <h3>LINES</h3>
+                <p id="lines-value">0</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="controls-info">
+        <p><strong>Controls:</strong>
+            &larr;&rarr; Move |
+            &darr; Soft Drop |
+            Space Hard Drop |
+            &uarr; / X Rotate CW |
+            Z Rotate CCW |
+            C Hold |
+            P Pause |
+            Enter Start/Restart
+        </p>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>
