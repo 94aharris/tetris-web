@@ -119,6 +119,26 @@ h3 {
     border-color: #00d4ff;
 }
 
+#music-section {
+    text-align: center;
+}
+
+#music-toggle {
+    width: 100%;
+    padding: 6px 8px;
+    background-color: #0f0f23;
+    color: #e0e0e0;
+    border: 2px solid #16213e;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    outline: none;
+}
+
+#music-toggle:hover {
+    border-color: #00d4ff;
+}
+
 #controls-info {
     margin-top: 20px;
     text-align: center;

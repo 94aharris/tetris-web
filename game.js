@@ -326,6 +326,7 @@ function spawnPiece() {
 
     if (isGameOver()) {
         gameState = 'gameover';
+        stopMusic();
         showOverlay('GAME OVER', `Score: ${score} | Press ENTER to restart`);
     }
 }
@@ -557,6 +558,145 @@ function hideOverlay() {
     overlay.classList.add('hidden');
 }
 
+// ========== Music (Web Audio API) ==========
+let audioCtx = null;
+let masterGain = null;
+let musicPlaying = false;
+let musicEnabled = true;
+let musicLoopTimeout = null;
+
+const NOTE_FREQS = {
+    'E2': 82.41, 'A2': 110.00, 'B2': 123.47,
+    'C3': 130.81, 'D3': 146.83,
+    'G#3': 207.65, 'A3': 220.00, 'B3': 246.94,
+    'C4': 261.63, 'D4': 293.66, 'E4': 329.63, 'F4': 349.23,
+    'G4': 392.00, 'G#4': 415.30, 'A4': 440.00,
+};
+
+// Korobeiniki (Tetris Theme A) - [note, duration in beats]
+const MELODY = [
+    // Part A, phrase 1
+    ['E4', 1], ['B3', 0.5], ['C4', 0.5], ['D4', 1], ['C4', 0.5], ['B3', 0.5],
+    ['A3', 1], ['A3', 0.5], ['C4', 0.5], ['E4', 1], ['D4', 0.5], ['C4', 0.5],
+    ['B3', 1.5], ['C4', 0.5], ['D4', 1], ['E4', 1],
+    ['C4', 1], ['A3', 1], ['A3', 2],
+    // Part A, phrase 2
+    ['REST', 0.5], ['D4', 1], ['F4', 0.5], ['A4', 1], ['G4', 0.5], ['F4', 0.5],
+    ['E4', 1.5], ['C4', 0.5], ['E4', 1], ['D4', 0.5], ['C4', 0.5],
+    ['B3', 1.5], ['C4', 0.5], ['D4', 1], ['E4', 1],
+    ['C4', 1], ['A3', 1], ['A3', 2],
+    // Part B
+    ['E4', 2], ['C4', 2],
+    ['D4', 2], ['B3', 2],
+    ['C4', 2], ['A3', 2],
+    ['G#3', 2], ['B3', 2],
+    ['E4', 2], ['C4', 2],
+    ['D4', 2], ['B3', 2],
+    ['C4', 1], ['E4', 1], ['A4', 2],
+    ['G#4', 4],
+];
+
+// Bass line (one chord root per measure)
+const BASS_LINE = [
+    // Part A, phrase 1: Em - Am - B7 - Am
+    ['E2', 4], ['A2', 4], ['B2', 4], ['A2', 4],
+    // Part A, phrase 2: Dm - C - B7 - Am
+    ['D3', 4], ['C3', 4], ['B2', 4], ['A2', 4],
+    // Part B: Am - Em - Am - E (x2)
+    ['A2', 4], ['E2', 4], ['A2', 4], ['E2', 4],
+    ['A2', 4], ['E2', 4], ['A2', 4], ['E2', 4],
+];
+
+const MUSIC_BPM = 144;
+const BEAT_SEC = 60 / MUSIC_BPM;
+const LOOP_BEATS = 64;
+
+function initAudio() {
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+}
+
+function playNote(freq, startTime, duration, waveType, volume) {
+    if (!freq || !masterGain) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = waveType;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(volume, startTime);
+    gain.gain.setValueAtTime(volume, startTime + duration * 0.8);
+    gain.gain.linearRampToValueAtTime(0, startTime + duration);
+    osc.connect(gain);
+    gain.connect(masterGain);
+    osc.start(startTime);
+    osc.stop(startTime + duration);
+}
+
+function scheduleMelody(startAt) {
+    if (!musicPlaying) return;
+    const startTime = startAt || (audioCtx.currentTime + 0.05);
+
+    // Schedule melody (square wave)
+    let time = startTime;
+    for (const [note, beats] of MELODY) {
+        const dur = beats * BEAT_SEC;
+        if (note !== 'REST') {
+            playNote(NOTE_FREQS[note], time, dur * 0.9, 'square', 0.10);
+        }
+        time += dur;
+    }
+
+    // Schedule bass (triangle wave)
+    time = startTime;
+    for (const [note, beats] of BASS_LINE) {
+        const dur = beats * BEAT_SEC;
+        playNote(NOTE_FREQS[note], time, dur * 0.85, 'triangle', 0.08);
+        time += dur;
+    }
+
+    // Schedule next loop using precise Web Audio timing
+    const loopEnd = startTime + LOOP_BEATS * BEAT_SEC;
+    const msUntilEnd = (loopEnd - audioCtx.currentTime) * 1000;
+    musicLoopTimeout = setTimeout(() => {
+        if (musicPlaying) scheduleMelody(loopEnd);
+    }, Math.max(0, msUntilEnd - 100));
+}
+
+function startMusic() {
+    if (!musicEnabled) return;
+    initAudio();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    stopMusic();
+    masterGain = audioCtx.createGain();
+    masterGain.connect(audioCtx.destination);
+    musicPlaying = true;
+    scheduleMelody();
+}
+
+function stopMusic() {
+    musicPlaying = false;
+    if (musicLoopTimeout) {
+        clearTimeout(musicLoopTimeout);
+        musicLoopTimeout = null;
+    }
+    if (masterGain) {
+        masterGain.gain.setValueAtTime(0, audioCtx.currentTime);
+        const oldGain = masterGain;
+        masterGain = null;
+        setTimeout(() => oldGain.disconnect(), 200);
+    }
+}
+
+function toggleMusic() {
+    musicEnabled = !musicEnabled;
+    document.getElementById('music-toggle').textContent = musicEnabled ? 'ON' : 'OFF';
+    if (!musicEnabled) {
+        stopMusic();
+    } else if (gameState === 'playing') {
+        startMusic();
+    }
+}
+
 // ========== Game Loop ==========
 function update(deltaTime) {
     if (gameState !== 'playing') return;
@@ -621,12 +761,19 @@ document.addEventListener('keydown', (e) => {
         return;
     }
 
+    if (e.code === 'KeyM') {
+        toggleMusic();
+        return;
+    }
+
     if (e.code === 'KeyP') {
         if (gameState === 'playing') {
             gameState = 'paused';
+            stopMusic();
             showOverlay('PAUSED', 'Press P to resume');
         } else if (gameState === 'paused') {
             gameState = 'playing';
+            startMusic();
             hideOverlay();
         }
         return;
@@ -739,6 +886,7 @@ function startGame() {
 
     updateUI();
     hideOverlay();
+    startMusic();
 
     fillNextPieces();
     spawnPiece();
@@ -757,6 +905,13 @@ function init() {
     const randSelect = document.getElementById('randomizer-select');
     randSelect.addEventListener('change', () => {
         randSelect.blur();
+    });
+
+    // Music toggle button
+    const musicBtn = document.getElementById('music-toggle');
+    musicBtn.addEventListener('click', () => {
+        toggleMusic();
+        musicBtn.blur();
     });
 }
 
